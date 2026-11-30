@@ -93,7 +93,15 @@ def main(training_data, columns_to_drop, model_to, figure_to, table_to):
         cv_results[["param_kneighborsclassifier__n_neighbors", "mean_test_score"]]
         .rename(columns={"param_kneighborsclassifier__n_neighbors": "n_neighbors"})
         .assign(
-            sem_test_score=cv_results["std_test_score"] / cv**0.5,
+            # We want an error bar for the mean F2 score, which is the standard
+            # error (SE = sample std / sqrt(cv)), not the standard deviation.
+            # The std tells us how much the fold scores vary; the SE tells us
+            # how uncertain their mean is, and it shrinks as we add folds.
+            # scikit-learn's `std_test_score` is a standard deviation that
+            # divides by cv instead of cv - 1, so it is slightly too small:
+            #   sample std = std_test_score * sqrt(cv / (cv - 1))
+            #   SE = sample std / sqrt(cv) = std_test_score / sqrt(cv - 1)
+            sem_test_score=cv_results["std_test_score"] / (cv - 1) ** 0.5,
             # `lambda` gives access to the `sem_test_score` column we just made
             sem_test_score_lower=lambda df: df["mean_test_score"]
             - df["sem_test_score"],
@@ -105,7 +113,10 @@ def main(training_data, columns_to_drop, model_to, figure_to, table_to):
     # save the 10 best values of K, with readable column names for the report
     os.makedirs(table_to, exist_ok=True)
     (
-        f2_scores.sort_values("mean_test_score", ascending=False)
+        # if scores are tied, the smallest K goes first
+        f2_scores.sort_values(
+            ["mean_test_score", "n_neighbors"], ascending=[False, True]
+        )
         .head(10)
         .rename(
             columns={

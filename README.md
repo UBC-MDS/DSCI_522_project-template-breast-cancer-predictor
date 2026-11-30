@@ -64,7 +64,7 @@ cd DSCI_522_project-template-breast-cancer-predictor
 
 Run all the commands below from the root of this repository.
 
-### 1. Make an ssh key
+### 1. Make an ssh key and set up Git
 
 If you don't have an ssh key yet, make one
 and press Enter at each question:
@@ -77,6 +77,24 @@ The container lets you log in with this key.
 If you skip this step, Docker makes a *folder* named `~/.ssh/id_ed25519.pub` instead,
 and connecting to the container over ssh fails
 until you delete that folder and make the key.
+
+The container also uses your Git settings.
+Check that Git knows your name:
+
+``` bash
+git config --global user.name
+```
+
+If it prints nothing, set your name and email:
+
+``` bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+If you skip this step and have no Git settings yet,
+Docker makes a *folder* named `~/.gitconfig` instead,
+and Git can't save your settings until you delete that folder.
 
 ### 2. Download the image
 

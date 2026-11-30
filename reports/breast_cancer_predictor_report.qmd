@@ -1,7 +1,7 @@
 ---
 title: "Predicting breast cancer from digitized images of breast mass"
 author: "Tiffany A. Timbers, Joel Ostblom, Melissa Lee, Daniel Chen, Kehan Sky Sheng"
-date: "2026/11/13"
+date: "2026/11/29"
 jupyter: python3
 ---
 
@@ -19,7 +19,7 @@ Women have a 12.1% lifetime probability of developing breast cancer, and althoug
 
 Here we ask if we can use a machine learning algorithm to predict whether a newly discovered tumour is benign or malignant given tumour image measurements. Answering this question is important because traditional methods for tumour diagnosis are quite subjective and can depend on the diagnosing physician's skill as well as experience (Street, Wolberg, and Mangasarian 1993). Furthermore, benign tumours are not normally dangerous; the cells stay in the same place and the tumour stops growing before it gets very large. By contrast, in malignant tumours, the cells invade the surrounding tissue and spread into nearby organs where they can cause serious damage. Thus, if a machine learning algorithm can accurately and effectively predict whether a newly discovered tumour is benign or malignant given tumour image measurements this could lead to less subjective, and more scalable breast cancer tumour diagnosis which could contribute to better patient outcomes.
 
-To answer this question, we use the Breast Cancer Wisconsin (Diagnostic) data set (Street, Wolberg, and Mangasarian 1993; Dua and Graff 2017). It contains 569 tumour samples, each described by 30 numeric features computed from a digitized image of a fine needle aspirate of a breast mass. These features are the mean, standard error and maximum of 10 measurements of the cell nuclei in the image (e.g., radius, texture, perimeter, area). The target we want to predict is the diagnosis of each tumour, benign or malignant, as determined by physicians.
+To answer this question, we use the Breast Cancer Wisconsin (Diagnostic) data set (Street, Wolberg, and Mangasarian 1993; Dua and Graff 2017). It contains 569 tumour samples, each described by 30 numeric features computed from a digitized image of a fine needle aspirate of a breast mass. These features are the mean, standard error and "worst" value of 10 measurements of the cell nuclei in the image (e.g., radius, texture, perimeter, area). The "worst" value is the mean of the three largest values of a measurement in the image. We refer to these features as the mean, standard error (se) and max features. The target we want to predict is the diagnosis of each tumour, benign or malignant, as determined by physicians.
 
 # Methods
 
@@ -37,7 +37,7 @@ The k-nearest neighbours (k-NN) algorithm was used to build a classification mod
 
 # Results & Discussion
 
-To look at whether each of the predictors might be useful to predict the tumour class, we plotted the distributions of each predictor from the training data set and coloured the distribution by class (benign: blue and malignant: orange). In doing this we see that class distributions for all of the mean and max predictors for all the measurements overlap somewhat, but do show quite a difference in their centres and spreads. This is less so for the standard error (se) predictors. In particular, the standard errors of fractal dimension, smoothness, symmetry and texture look very similar in both the distribution centre and spread. Thus, we choose to omit these from our model.
+To look at whether each of the predictors might be useful to predict the tumour class, we plotted the distributions of each predictor from the training data set and coloured the distribution by class (benign: blue and malignant: orange). In doing this we see that class distributions for most of the mean and max predictors overlap somewhat, but do show a difference in their centres and spreads. An exception is the mean fractal dimension, where the centres of the two classes are about the same. The differences are also smaller for the standard error (se) predictors. In particular, the standard errors of fractal dimension, smoothness, symmetry and texture look very similar in both the distribution centre and spread. Thus, we choose to omit these from our model.
 
 ![Figure 1. Comparison of the empirical distributions of training data predictors between benign and malignant tumour masses.](../results/figures/feature_densities_by_class.png)
 

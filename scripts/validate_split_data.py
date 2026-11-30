@@ -52,6 +52,7 @@ VALUE_RANGES = {
     "max_fractal_dimension": (0, 0.5),
 }
 FEATURES = list(VALUE_RANGES)
+MEASUREMENTS = [c.removeprefix("mean_") for c in FEATURES if c.startswith("mean_")]
 COLUMN_NAMES = ["id", "class"] + FEATURES
 
 # k-NN can't use missing values, and the data set is documented to have none
@@ -94,19 +95,30 @@ def main(raw_data, data_to, seed):
     if not raw_data.endswith(".data"):
         raise click.ClickException(f"Expected a .data file, but got {raw_data}.")
     try:
-        cancer = pd.read_csv(raw_data, header=None)
+        # keep blank lines, so that check 3 can find them
+        cancer = pd.read_csv(raw_data, header=None, skip_blank_lines=False)
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError) as e:
         raise click.ClickException(f"{raw_data} is not a comma-separated file: {e}")
 
     # check 2: correct column names
     # The file has no header, so we name the columns ourselves. The names can
     # only be right if there are as many columns as names. (The schema below
-    # then checks the names, and the range checks notice most swapped columns.)
+    # then checks the names, and the checks of the values notice most swapped
+    # columns.)
     if cancer.shape[1] != len(COLUMN_NAMES):
         raise click.ClickException(
             f"Expected {len(COLUMN_NAMES)} columns, but found {cancer.shape[1]}."
         )
     cancer.columns = COLUMN_NAMES
+
+    # check 3: no empty observations (an id with no data is empty too)
+    # We stop here, because an empty row would also fail most checks below.
+    empty = cancer.index[cancer.drop(columns="id").isna().all(axis="columns")]
+    if not empty.empty:
+        raise click.ClickException(
+            "Empty rows found on these lines of the file: "
+            + ", ".join(str(i + 1) for i in empty)
+        )
 
     # check 4: missing values not beyond the threshold
     missing_check = pa.Check(
@@ -133,14 +145,6 @@ def main(raw_data, data_to, seed):
                 for feature, (low, high) in VALUE_RANGES.items()
             },
         },
-        checks=[
-            # check 3: no empty observations (an id with no data is empty too)
-            pa.Check(
-                lambda df: ~df.drop(columns="id").isna().all(axis="columns"),
-                ignore_na=False,
-                error="Empty rows found.",
-            )
-        ],
         # check 6: no duplicate observations (same values under another id)
         unique=["class"] + FEATURES,
         # check 2: no columns are missing, extra or in the wrong order
@@ -155,6 +159,23 @@ def main(raw_data, data_to, seed):
         failures = e.failure_cases[["column", "check", "failure_case", "index"]]
         raise click.ClickException(
             f"The raw data failed validation:\n{failures.to_string(index=False)}"
+        )
+
+    # check 2: column names match the values
+    # For measurements that can't be negative, the standard error is never above
+    # the mean, and the mean is never above the mean of the three largest values
+    # (max). If it is, the columns are probably in the wrong order.
+    # (A few pairs of very similar columns could still be swapped unnoticed.)
+    misordered = [
+        m
+        for m in MEASUREMENTS
+        if (cancer[f"se_{m}"] > cancer[f"mean_{m}"]).any()
+        or (cancer[f"mean_{m}"] > cancer[f"max_{m}"]).any()
+    ]
+    if misordered:
+        raise click.ClickException(
+            "Expected se <= mean <= max, but the columns of these measurements "
+            f"are not (are columns swapped?): {', '.join(misordered)}"
         )
 
     # check 9: target follows the expected distribution
@@ -180,6 +201,14 @@ def main(raw_data, data_to, seed):
 
     # The correlation checks use the training data only,
     # so we don't learn anything from the test data.
+    # A constant feature has no correlation (NaN), so checks 10 and 11 can't
+    # check it. It can't help to predict the target either.
+    constant = [c for c in FEATURES if cancer_train[c].nunique() == 1]
+    if constant:
+        raise click.ClickException(
+            f"These features have only one value: {', '.join(constant)}"
+        )
+
     # check 10: no anomalous correlations between target and features
     is_malignant = (cancer_train["class"] == "Malignant").astype(int)
     target_correlations = cancer_train[FEATURES].corrwith(is_malignant).abs()
