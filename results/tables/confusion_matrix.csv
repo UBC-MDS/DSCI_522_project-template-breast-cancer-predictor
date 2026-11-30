@@ -1,0 +1,3 @@
+True diagnosis,Predicted benign,Predicted malignant
+Benign,107,0
+Malignant,3,61

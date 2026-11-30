@@ -130,11 +130,8 @@ More detail: [Working in a container over ssh with Positron](https://ubc-dsci.gi
 
 </details>
 
-To re-run the analysis and render the report without opening the container:
-
-``` bash
-docker compose run --rm analysis-env uv run quarto render
-```
+To re-run the analysis and render the report without opening the container,
+run the commands in [steps 3 and 4 of the README](README.md#3-run-the-analysis).
 
 ### Adding or updating a package
 
@@ -170,14 +167,15 @@ cp reports/breast_cancer_predictor_report.html docs/index.html
 *  Give the branch a short name that describes the work,
    for example `fix-readme-typo` or `add-eda-figure`.
 *  Keep each branch small: one independent piece of work per branch.
-*  Before opening the PR, render the report in the container
-   (`docker compose run --rm analysis-env uv run quarto render`)
+*  Before opening the PR, run every script and render the report in the container
+   (steps 3 and 4 of the [README](README.md#3-run-the-analysis))
    to check that the analysis still runs from start to finish.
 *  Open a PR into `main` and describe what changed and why.
    Link the related issue (e.g., "Closes #12").
 *  At least one other team member must review and approve the PR before it is merged.
    The reviewer, not the author, merges it.
-*  New code should follow the PEP8 [style guide](https://peps.python.org/pep-0008/).
+*  New code should follow the [black](https://black.readthedocs.io/en/stable/the_black_code_style/index.html) style.
+   To format the scripts, run `docker compose run --rm analysis-env uvx black scripts`.
 
 ### Code of Conduct
 

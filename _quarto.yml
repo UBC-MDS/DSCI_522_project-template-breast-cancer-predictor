@@ -21,8 +21,11 @@ format:
     # png figures for the PDF
     fig-format: png
     # shrink figures and tables to fit the page
+    # and show only our own caption, which has the figure number in it,
+    # so Typst doesn't add a second one ("Figure 1: Figure 1. ...")
     # (Typst code below; `x => ...` is a function of x)
     include-in-header:
       text: |
         #show image: it => layout(size => if it.width == auto or it.width <= size.width { it } else { image(it.source, width: size.width) })
         #show table: set text(size: 9pt)
+        #show figure.caption: it => it.body

@@ -84,22 +84,60 @@ until you delete that folder and make the key.
 docker compose pull
 ```
 
-### 3. Run the analysis and render the report
+### 3. Run the analysis
+
+The analysis is split into five scripts.
+Run them in this order, because each script reads files that an earlier one wrote.
+Each command is one line, so it works in any terminal on Mac, Windows and Linux.
+Because of `--rm`, the container is removed by itself
+when a command finishes, so there is nothing to stop afterwards.
+
+First, download the raw data from the UCI Machine Learning Repository
+(you need an internet connection):
+
+``` bash
+docker compose run --rm analysis-env uv run python scripts/download_data.py --url https://archive.ics.uci.edu/static/public/15/breast+cancer+wisconsin+original.zip --write-to data/raw
+```
+
+Next, clean and validate the data, and split them into training and test sets.
+If the data fail a validation check, this script stops with an error:
+
+``` bash
+docker compose run --rm analysis-env uv run python scripts/validate_split_data.py --raw-data data/raw/wdbc.data --data-to data/processed --seed 522
+```
+
+Then make the figure for the exploratory data analysis:
+
+``` bash
+docker compose run --rm analysis-env uv run python scripts/eda.py --training-data data/processed/cancer_train.csv --figure-to results/figures
+```
+
+Choose the number of neighbours and fit the classifier on the training data:
+
+``` bash
+docker compose run --rm analysis-env uv run python scripts/fit_classifier.py --training-data data/processed/cancer_train.csv --columns-to-drop se_smoothness,se_symmetry,se_texture,se_fractal_dimension --model-to results/models --figure-to results/figures --table-to results/tables
+```
+
+Finally, evaluate the classifier on the test data:
+
+``` bash
+docker compose run --rm analysis-env uv run python scripts/evaluate_classifier.py --test-data data/processed/cancer_test.csv --model-from results/models/cancer_classifier.pickle --table-to results/tables
+```
+
+The scripts replace the files in `data/` and `results/`.
+To see what the arguments of a script mean, run it with `--help`.
+
+### 4. Render the report
 
 ``` bash
 docker compose run --rm analysis-env uv run quarto render
 ```
 
-Rendering runs the whole analysis from scratch:
-it downloads the data again from the UCI Machine Learning Repository
-(so you need an internet connection),
-and overwrites the files in `data/raw/` and `data/processed/`.
-The rendered report is written to
+The report shows the figures and tables in `results/`, and computes nothing itself.
+It is written to
 `reports/breast_cancer_predictor_report.html` and
 `reports/breast_cancer_predictor_report.pdf`,
 replacing the versions in this repository.
-Because of `--rm`, the container is removed by itself
-when the render finishes, so there is nothing to stop afterwards.
 
 ## Contributing
 
