@@ -6,11 +6,15 @@ and a confusion matrix.
 
 import os
 import pickle
+import sys
 
 import click
 import pandas as pd
 from sklearn import set_config
-from sklearn.metrics import accuracy_score, fbeta_score
+
+# let Python find the src folder, one level up from this script
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.score_predictions import score_predictions
 
 
 @click.command()
@@ -47,13 +51,9 @@ def main(test_data, model_from, table_to):
     predicted_class = cancer_fit.predict(cancer_test.drop(columns=["class"]))
 
     # accuracy and F2 score (beta = 2)
-    accuracy = accuracy_score(true_class, predicted_class)
-    f2_score = fbeta_score(true_class, predicted_class, beta=2, pos_label="Malignant")
-
     os.makedirs(table_to, exist_ok=True)
-    pd.DataFrame(
-        {"Accuracy": [accuracy], "F2 score (beta = 2)": [f2_score]},
-        index=["Test set"],
+    score_predictions(
+        true_class, predicted_class, pos_label="Malignant", beta=2
     ).to_csv(os.path.join(table_to, "test_scores.csv"))
 
     # name the classes in full, because a csv file can't say

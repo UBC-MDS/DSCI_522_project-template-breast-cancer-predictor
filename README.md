@@ -42,7 +42,7 @@ physicians.
 The final report can be found
 [here](https://ubc-mds.github.io/DSCI_522_project-template-breast-cancer-predictor/)
 (HTML), or as a
-[PDF](reports/breast_cancer_predictor_report.pdf).
+[PDF](https://ubc-mds.github.io/DSCI_522_project-template-breast-cancer-predictor/breast_cancer_predictor_report.pdf).
 
 ## Usage
 
@@ -104,58 +104,76 @@ docker compose pull
 
 ### 3. Run the analysis
 
-The analysis is split into five scripts.
-Run them in this order, because each script reads files that an earlier one wrote.
-Each command is one line, so it works in any terminal on Mac, Windows and Linux.
-Because of `--rm`, the container is removed by itself
-when a command finishes, so there is nothing to stop afterwards.
-
-First, download the raw data from the UCI Machine Learning Repository
-(you need an internet connection):
+A `Makefile` runs the whole analysis with one command, inside the container:
 
 ``` bash
-docker compose run --rm analysis-env uv run python scripts/download_data.py --url https://archive.ics.uci.edu/static/public/15/breast+cancer+wisconsin+original.zip --write-to data/raw
+docker compose run --rm analysis-env make all
 ```
 
-Next, clean and validate the data, and split them into training and test sets.
-If the data fail a validation check, this script stops with an error:
-
-``` bash
-docker compose run --rm analysis-env uv run python scripts/validate_split_data.py --raw-data data/raw/wdbc.data --data-to data/processed --seed 522
-```
-
-Then make the figure for the exploratory data analysis:
-
-``` bash
-docker compose run --rm analysis-env uv run python scripts/eda.py --training-data data/processed/cancer_train.csv --figure-to results/figures
-```
-
-Choose the number of neighbours and fit the classifier on the training data:
-
-``` bash
-docker compose run --rm analysis-env uv run python scripts/fit_classifier.py --training-data data/processed/cancer_train.csv --columns-to-drop se_smoothness,se_symmetry,se_texture,se_fractal_dimension --model-to results/models --figure-to results/figures --table-to results/tables
-```
-
-Finally, evaluate the classifier on the test data:
-
-``` bash
-docker compose run --rm analysis-env uv run python scripts/evaluate_classifier.py --test-data data/processed/cancer_test.csv --model-from results/models/cancer_classifier.pickle --table-to results/tables
-```
-
-The scripts replace the files in `data/` and `results/`.
-To see what the arguments of a script mean, run it with `--help`.
-
-### 4. Render the report
-
-``` bash
-docker compose run --rm analysis-env uv run quarto render
-```
-
-The report shows the figures and tables in `results/`, and computes nothing itself.
-It is written to
+This downloads the data from the UCI Machine Learning Repository
+(so you need an internet connection), validates the data and splits them
+into training and test sets, makes the figures, fits and evaluates the classifier,
+and renders the report to
 `reports/breast_cancer_predictor_report.html` and
-`reports/breast_cancer_predictor_report.pdf`,
-replacing the versions in this repository.
+`reports/breast_cancer_predictor_report.pdf`.
+Finally, it publishes the report by copying both files to `docs/`,
+which GitHub Pages serves.
+Because of `--rm`, the container is removed by itself
+when the command finishes, so there is nothing to stop afterwards.
+
+Make only reruns the steps whose input data or scripts have changed.
+If you run `make all` again without changing anything,
+it says `Nothing to be done for 'all'`.
+If you edit `scripts/eda.py`, for example,
+it only makes the figure again, then renders and publishes the report.
+
+### 4. Start again from scratch
+
+To delete everything the analysis made
+(the data, the results and the rendered report), run:
+
+``` bash
+docker compose run --rm analysis-env make clean
+```
+
+Then `make all` runs every step again.
+`make clean` keeps the published report in `docs/`, which the next `make all` replaces.
+
+### 5. Run the tests
+
+The functions in `src/` that the scripts use are tested with pytest.
+To run the tests in the container, from the root of this repository, run:
+
+``` bash
+docker compose run --rm analysis-env uv run python -m pytest
+```
+
+Each test file in `tests/` tests one function.
+
+### How the Makefile works
+
+Each rule in the [`Makefile`](Makefile) names the file that a step makes,
+the files it needs (the input data, the script, and the functions in `src/` that the script uses),
+and the command that makes it.
+Make reruns a command only when its file is missing,
+or older than one of the files it needs.
+The pipeline has seven steps.
+First, `scripts/download_data.py` downloads the raw data to `data/raw/`.
+Next, `scripts/validate_split_data.py` validates the raw data
+and splits them into `data/processed/cancer_train.csv` and `data/processed/cancer_test.csv`;
+if the data fail a validation check, it stops with an error.
+Then `scripts/eda.py` plots the distribution of each feature in `results/figures/`,
+and `scripts/fit_classifier.py` chooses the number of neighbours by cross-validation
+and saves the fitted model in `results/models/`, with a figure and a table of its scores.
+After that, `scripts/evaluate_classifier.py` scores the model on the test data and saves the scores in `results/tables/`.
+Quarto then renders the report from these figures and tables,
+and the `publish` step copies the rendered report to `docs/`.
+
+You can also make a single file, for example
+`docker compose run --rm analysis-env make results/figures/feature_densities_by_class.png`,
+and Make runs only the steps that file needs.
+To see what the arguments of a script mean, run it with `--help`,
+for example `docker compose run --rm analysis-env uv run python scripts/eda.py --help`.
 
 ## Contributing
 
@@ -166,7 +184,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - [Docker](https://www.docker.com/)
 - The image is built from the [`Dockerfile`](Dockerfile) in this repository.
-  It installs Quarto, uv,
+  It installs Quarto, GNU Make, uv,
   and Python with the packages listed in [`pyproject.toml`](pyproject.toml)
   (exact versions are locked in [`uv.lock`](uv.lock)).
 

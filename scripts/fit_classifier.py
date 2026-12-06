@@ -7,6 +7,7 @@ of the best values of K, and a figure of the cross-validation results.
 
 import os
 import pickle
+import sys
 
 import altair as alt
 import click
@@ -18,6 +19,10 @@ from sklearn.model_selection import GridSearchCV
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+
+# let Python find the src folder, one level up from this script
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.add_standard_error import add_standard_error
 
 
 @click.command()
@@ -88,27 +93,17 @@ def main(training_data, columns_to_drop, model_to, figure_to, table_to):
         pickle.dump(cancer_fit.best_estimator_, f)
 
     # the F2 score of each K, with error bars of one standard error
-    cv_results = pd.DataFrame(cancer_fit.cv_results_)
-    f2_scores = (
-        cv_results[["param_kneighborsclassifier__n_neighbors", "mean_test_score"]]
-        .rename(columns={"param_kneighborsclassifier__n_neighbors": "n_neighbors"})
-        .assign(
-            # We want an error bar for the mean F2 score, which is the standard
-            # error (SE = sample std / sqrt(cv)), not the standard deviation.
-            # The std tells us how much the fold scores vary; the SE tells us
-            # how uncertain their mean is, and it shrinks as we add folds.
-            # scikit-learn's `std_test_score` is a standard deviation that
-            # divides by cv instead of cv - 1, so it is slightly too small:
-            #   sample std = std_test_score * sqrt(cv / (cv - 1))
-            #   SE = sample std / sqrt(cv) = std_test_score / sqrt(cv - 1)
-            sem_test_score=cv_results["std_test_score"] / (cv - 1) ** 0.5,
-            # `lambda` gives access to the `sem_test_score` column we just made
-            sem_test_score_lower=lambda df: df["mean_test_score"]
-            - df["sem_test_score"],
-            sem_test_score_upper=lambda df: df["mean_test_score"]
-            + df["sem_test_score"],
-        )
-    )
+    # (see src/add_standard_error.py for why the standard error, not the std)
+    cv_results = add_standard_error(pd.DataFrame(cancer_fit.cv_results_), cv=cv)
+    f2_scores = cv_results[
+        [
+            "param_kneighborsclassifier__n_neighbors",
+            "mean_test_score",
+            "sem_test_score",
+            "sem_test_score_lower",
+            "sem_test_score_upper",
+        ]
+    ].rename(columns={"param_kneighborsclassifier__n_neighbors": "n_neighbors"})
 
     # save the 10 best values of K, with readable column names for the report
     os.makedirs(table_to, exist_ok=True)
