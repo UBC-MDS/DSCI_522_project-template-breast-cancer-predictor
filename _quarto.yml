@@ -7,25 +7,26 @@ format:
   html:
     embed-resources: true
     toc: true
-    # link to the PDF in the repository, because GitHub Pages
-    # only has docs/index.html, not the PDF next to it
+    # link to the PDF next to the page: in reports/ after rendering,
+    # and in docs/ on GitHub Pages after `make publish` copies it there
     format-links:
       # naming a format stops Quarto adding its own "Typst" link
       # (html adds no link, because this page is the html)
       - html
       - text: PDF
-        href: https://github.com/UBC-MDS/DSCI_522_project-template-breast-cancer-predictor/blob/main/reports/breast_cancer_predictor_report.pdf
+        href: breast_cancer_predictor_report.pdf
         icon: file-pdf
   # PDF via Typst, which comes with Quarto
   typst:
     # png figures for the PDF
     fig-format: png
-    # shrink figures and tables to fit the page
-    # and show only our own caption, which has the figure number in it,
-    # so Typst doesn't add a second one ("Figure 1: Figure 1. ...")
+    # format the citations as in the HTML, and put the reference list
+    # under our "References" header (Typst would add its own "Bibliography")
+    citeproc: true
+    # shrink figures wider than the page (a width in % already fits),
+    # and use a smaller font in tables
     # (Typst code below; `x => ...` is a function of x)
     include-in-header:
       text: |
-        #show image: it => layout(size => if it.width == auto or it.width <= size.width { it } else { image(it.source, width: size.width) })
+        #show image: it => layout(size => if type(it.width) != length or it.width <= size.width { it } else { image(it.source, width: size.width) })
         #show table: set text(size: 9pt)
-        #show figure.caption: it => it.body

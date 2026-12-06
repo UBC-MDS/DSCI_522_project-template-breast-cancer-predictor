@@ -6,3 +6,12 @@
 **.ipynb_checkpoints
 **__pycache__
 .DS_Store
+
+# made by `make all` (deleted by `make clean`), so not committed;
+# docs/ is committed, because GitHub Pages serves the report from it
+data/raw/
+data/processed/
+results/
+reports/*.html
+reports/*.pdf
+reports/*_files/

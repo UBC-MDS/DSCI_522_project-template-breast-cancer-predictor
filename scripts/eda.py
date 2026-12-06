@@ -5,11 +5,15 @@ each feature between benign and malignant tumours.
 """
 
 import os
+import sys
 
 import altair as alt
 import click
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
+
+# let Python find the src folder, one level up from this script
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.plot_feature_densities import plot_feature_densities
 
 
 @click.command()
@@ -32,33 +36,8 @@ def main(training_data, figure_to):
 
     cancer_train = pd.read_csv(training_data)
 
-    # scale the features, so they are comparable in the figure
-    features = cancer_train.columns.drop("class")
-    cancer_train[features] = StandardScaler().fit_transform(cancer_train[features])
-
-    # melt for plotting via facets
-    cancer_train_melted = cancer_train.melt(
-        id_vars=["class"], var_name="predictor", value_name="value"
-    )
-
-    # make column names nicer for plotting
-    cancer_train_melted["predictor"] = cancer_train_melted["predictor"].str.replace(
-        "_", " "
-    )
-
-    # visualize predictor distributions across classes
-    plot = (
-        alt.Chart(cancer_train_melted, width=150, height=100)
-        .transform_density("value", groupby=["class", "predictor"])
-        .mark_area(opacity=0.7)
-        .encode(
-            x="value:Q",
-            y=alt.Y("density:Q").stack(False),
-            color="class:N",
-        )
-        .facet("predictor:N", columns=5)
-        .resolve_scale(y="independent")
-    )
+    # compare the scaled distribution of each feature between the classes
+    plot = plot_feature_densities(cancer_train, target="class")
 
     os.makedirs(figure_to, exist_ok=True)
     plot.save(os.path.join(figure_to, "feature_densities_by_class.png"), scale_factor=2)

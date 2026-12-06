@@ -10,11 +10,16 @@ https://ubc-dsci.github.io/reproducible-and-trustworthy-workflows-for-data-scien
 """
 
 import os
+import sys
 
 import click
 import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
+
+# let Python find the src folder, one level up from this script
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from src.find_correlated_pairs import find_correlated_pairs
 
 # The lowest and highest believable value of each measurement. No measurement
 # can be negative, and the upper limits leave room above the largest values
@@ -220,21 +225,16 @@ def main(raw_data, data_to, seed):
         )
 
     # check 11: no anomalous correlations between features
-    correlations = cancer_train[FEATURES].corr().abs()
-    anomalous = []
-    for i, first in enumerate(FEATURES):
-        for second in FEATURES[i + 1 :]:
-            if first in SIZE_FEATURES and second in SIZE_FEATURES:
-                threshold = MAX_SIZE_CORRELATION
-            else:
-                threshold = MAX_FEATURE_CORRELATION
-            if correlations.loc[first, second] > threshold:
-                anomalous.append(
-                    f"{first} and {second}: {correlations.loc[first, second]:.4f}"
-                )
-    if anomalous:
+    # The sizes of a nucleus may be more correlated than the other features.
+    pairs = find_correlated_pairs(cancer_train[FEATURES], MAX_FEATURE_CORRELATION)
+    both_sizes = pairs["first"].isin(SIZE_FEATURES) & pairs["second"].isin(
+        SIZE_FEATURES
+    )
+    anomalous = pairs[~both_sizes | (pairs["correlation"] > MAX_SIZE_CORRELATION)]
+    if not anomalous.empty:
         raise click.ClickException(
-            "Anomalous correlations between these features:\n" + "\n".join(anomalous)
+            "Anomalous correlations between these features:\n"
+            + anomalous.to_string(index=False)
         )
 
     os.makedirs(data_to, exist_ok=True)

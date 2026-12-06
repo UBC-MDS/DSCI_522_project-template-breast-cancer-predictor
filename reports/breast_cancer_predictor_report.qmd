@@ -1,31 +1,57 @@
 ---
 title: "Predicting breast cancer from digitized images of breast mass"
 author: "Tiffany A. Timbers, Joel Ostblom, Melissa Lee, Daniel Chen, Kehan Sky Sheng"
-date: "2026/11/29"
+date: "2026/12/06"
 jupyter: python3
+bibliography: references.bib
+execute:
+  # show the output of the code, but not the code itself
+  echo: false
+  warning: false
 ---
 
 ```{python}
 import pandas as pd
+from IPython.display import Markdown
+
+# the results the scripts saved; the report computes nothing new
+best_k_f2_scores = pd.read_csv("../results/tables/best_k_f2_scores.csv")
+test_scores = pd.read_csv("../results/tables/test_scores.csv", index_col=0)
+confusion_matrix = pd.read_csv("../results/tables/confusion_matrix.csv", index_col=0)
+cancer_train = pd.read_csv("../data/processed/cancer_train.csv")
+cancer_test = pd.read_csv("../data/processed/cancer_test.csv")
+
+# the values we quote in the text
+n_train = len(cancer_train)
+n_test = len(cancer_test)
+n_samples = n_train + n_test
+n_features = cancer_train.shape[1] - 1  # every column but the class
+best_k = int(best_k_f2_scores.loc[0, "Number of neighbours (K)"])
+accuracy = test_scores.loc["Test set", "Accuracy"]
+f2_score = test_scores.loc["Test set", "F2 score (beta = 2)"]
+n_false_negatives = int(confusion_matrix.loc["Malignant", "Predicted benign"])
+n_false_positives = int(confusion_matrix.loc["Benign", "Predicted malignant"])
+n_wrong = n_false_negatives + n_false_positives
+n_correct = n_test - n_wrong
 ```
 
 # Summary
 
-Here we attempt to build a classification model using the k-nearest neighbours (k-NN) algorithm which can use breast cancer tumour image measurements to predict whether a newly discovered breast cancer tumour is benign (i.e., is not harmful and does not require treatment) or malignant (i.e., is harmful and requires treatment intervention). Our final classifier performed fairly well on an unseen test data set, with an F2 score (beta = 2) of 0.96 and an overall accuracy of 0.98. On the 171 test data cases, it correctly predicted 168. It incorrectly predicted 3 cases, which were all false negatives: predicting that a tumour is benign when in fact it is malignant. This kind of incorrect prediction is the most harmful one in our context, because a patient with a malignant tumour could be sent home without the follow-up testing and treatment they need. As such, although the model performs well overall, we do not believe it is ready to be used in the clinic as a screening tool. Further research to reduce false negatives and to understand the characteristics of incorrectly predicted patients is needed first.
+Here we attempt to build a classification model using the k-nearest neighbours (k-NN) algorithm which can use breast cancer tumour image measurements to predict whether a newly discovered breast cancer tumour is benign (i.e., is not harmful and does not require treatment) or malignant (i.e., is harmful and requires treatment intervention). Our final classifier performed fairly well on an unseen test data set, with an F2 score (beta = 2) of `{python} f"{f2_score:.2f}"` and an overall accuracy of `{python} f"{accuracy:.2f}"`. On the `{python} n_test` test data cases, it correctly predicted `{python} n_correct`. It incorrectly predicted `{python} n_wrong` cases: `{python} n_false_negatives` false negatives (predicting that a tumour is benign when in fact it is malignant) and `{python} n_false_positives` false positives. False negatives are the most harmful kind of mistake in our context, because a patient with a malignant tumour could be sent home without the follow-up testing and treatment they need. As such, although the model performs well overall, we do not believe it is ready to be used in the clinic as a screening tool. Further research to reduce false negatives and to understand the characteristics of incorrectly predicted patients is needed first.
 
 # Introduction
 
-Women have a 12.1% lifetime probability of developing breast cancer, and although cancer treatment has improved over the last 30 years, the projected death rate for women's breast cancer is 22.4 deaths per 100,000 in 2019 (Canadian Cancer Statistics Advisory Committee 2019). Early detection has been shown to improve outcomes (Canadian Cancer Statistics Advisory Committee 2019), and thus methods, assays and technologies that help to improve diagnosis may be beneficial for improving outcomes further.
+Women have a 12.1% lifetime probability of developing breast cancer, and although cancer treatment has improved over the last 30 years, the projected death rate for women's breast cancer is 22.4 deaths per 100,000 in 2019 [@ccs2019]. Early detection has been shown to improve outcomes [@ccs2019], and thus methods, assays and technologies that help to improve diagnosis may be beneficial for improving outcomes further.
 
-Here we ask if we can use a machine learning algorithm to predict whether a newly discovered tumour is benign or malignant given tumour image measurements. Answering this question is important because traditional methods for tumour diagnosis are quite subjective and can depend on the diagnosing physician's skill as well as experience (Street, Wolberg, and Mangasarian 1993). Furthermore, benign tumours are not normally dangerous; the cells stay in the same place and the tumour stops growing before it gets very large. By contrast, in malignant tumours, the cells invade the surrounding tissue and spread into nearby organs where they can cause serious damage. Thus, if a machine learning algorithm can accurately and effectively predict whether a newly discovered tumour is benign or malignant given tumour image measurements this could lead to less subjective, and more scalable breast cancer tumour diagnosis which could contribute to better patient outcomes.
+Here we ask if we can use a machine learning algorithm to predict whether a newly discovered tumour is benign or malignant given tumour image measurements. Answering this question is important because traditional methods for tumour diagnosis are quite subjective and can depend on the diagnosing physician's skill as well as experience [@street1993nuclear]. Furthermore, benign tumours are not normally dangerous; the cells stay in the same place and the tumour stops growing before it gets very large. By contrast, in malignant tumours, the cells invade the surrounding tissue and spread into nearby organs where they can cause serious damage. Thus, if a machine learning algorithm can accurately and effectively predict whether a newly discovered tumour is benign or malignant given tumour image measurements this could lead to less subjective, and more scalable breast cancer tumour diagnosis which could contribute to better patient outcomes.
 
-To answer this question, we use the Breast Cancer Wisconsin (Diagnostic) data set (Street, Wolberg, and Mangasarian 1993; Dua and Graff 2017). It contains 569 tumour samples, each described by 30 numeric features computed from a digitized image of a fine needle aspirate of a breast mass. These features are the mean, standard error and "worst" value of 10 measurements of the cell nuclei in the image (e.g., radius, texture, perimeter, area). The "worst" value is the mean of the three largest values of a measurement in the image. We refer to these features as the mean, standard error (se) and max features. The target we want to predict is the diagnosis of each tumour, benign or malignant, as determined by physicians.
+To answer this question, we use the Breast Cancer Wisconsin (Diagnostic) data set [@street1993nuclear; @dua2017uci]. It contains `{python} n_samples` tumour samples, each described by `{python} n_features` numeric features computed from a digitized image of a fine needle aspirate of a breast mass. These features are the mean, standard error and "worst" value of 10 measurements of the cell nuclei in the image (e.g., radius, texture, perimeter, area). The "worst" value is the mean of the three largest values of a measurement in the image. We refer to these features as the mean, standard error (se) and max features. The target we want to predict is the diagnosis of each tumour, benign or malignant, as determined by physicians.
 
 # Methods
 
 ## Data
 
-The data set used in this project is of digitized breast cancer image features created by Dr. William H. Wolberg, W. Nick Street, and Olvi L. Mangasarian at the University of Wisconsin, Madison (Street, Wolberg, and Mangasarian 1993). It was sourced from the UCI Machine Learning Repository (Dua and Graff 2017) and can be found [here](https://archive.ics.uci.edu/ml/datasets/Breast+Cancer+Wisconsin+(Diagnostic)). Each row in the data set represents summary statistics from measurements of an image of a tumour sample, including the diagnosis (benign or malignant) and several other measurements (e.g., nucleus texture, perimeter, area, etc.). Diagnosis for each image was conducted by physicians.
+The data set used in this project is of digitized breast cancer image features created by Dr. William H. Wolberg, W. Nick Street, and Olvi L. Mangasarian at the University of Wisconsin, Madison [@street1993nuclear]. It was sourced from the UCI Machine Learning Repository [@dua2017uci] and can be found [here](https://archive.ics.uci.edu/ml/datasets/Breast+Cancer+Wisconsin+(Diagnostic)). Each row in the data set represents summary statistics from measurements of an image of a tumour sample, including the diagnosis (benign or malignant) and several other measurements (e.g., nucleus texture, perimeter, area, etc.). Diagnosis for each image was conducted by physicians.
 
 We download the data with the script `scripts/download_data.py`. The file we download is the archive of the related "Breast Cancer Wisconsin (Original)" entry in the UCI Machine Learning Repository, which bundles several Wisconsin breast cancer data sets together. We only use one file from it, `wdbc.data`, which is the Diagnostic data set described above. The other files in the archive are saved in `data/raw/` but are not used in this analysis.
 
@@ -33,60 +59,47 @@ Before the analysis, the script `scripts/validate_split_data.py` checks that the
 
 ## Analysis
 
-The k-nearest neighbours (k-NN) algorithm was used to build a classification model to predict whether a tumour mass was benign or malignant (found in the class column of the data set). All variables included in the original data set, with the exception of the standard error of fractal dimension, smoothness, symmetry and texture were used to fit the model. Data was split with 70% being partitioned into the training set and 30% being partitioned into the test set. The hyperparameter K (the number of nearest neighbours) was chosen using 30-fold cross validation with the F2 score as the classification metric. Beta was set to 2 for the F2 score so that recall is weighted more heavily than precision when choosing K during hyperparameter tuning, because the application is cancer screening and false negatives are very undesirable in such an application. All variables were standardized just prior to model fitting. The Python programming language (Van Rossum and Drake 2009) and the following Python packages were used to perform the analysis: requests (Reitz 2011), zipfile (Van Rossum and Drake 2009), click (Pallets 2014), pandas (McKinney 2010), pandera (Bantilan 2020), Altair (VanderPlas et al. 2018) and scikit-learn (Pedregosa et al. 2011). The code used to perform the analysis and create this report can be found here: <https://github.com/UBC-MDS/DSCI_522_project-template-breast-cancer-predictor>.
+The k-nearest neighbours (k-NN) algorithm was used to build a classification model to predict whether a tumour mass was benign or malignant (found in the class column of the data set). All variables included in the original data set, with the exception of the standard error of fractal dimension, smoothness, symmetry and texture were used to fit the model. Data was split with 70% (`{python} n_train` tumours) being partitioned into the training set and 30% (`{python} n_test` tumours) being partitioned into the test set. The hyperparameter K (the number of nearest neighbours) was chosen using 30-fold cross validation with the F2 score as the classification metric. Beta was set to 2 for the F2 score so that recall is weighted more heavily than precision when choosing K during hyperparameter tuning, because the application is cancer screening and false negatives are very undesirable in such an application. All variables were standardized just prior to model fitting. The Python programming language [@vanrossum2009python] and the following Python packages were used to perform the analysis: requests [@reitz2011requests], zipfile [@vanrossum2009python], click [@pallets2014click], pandas [@mckinney2010pandas], pandera [@bantilan2020pandera], Altair [@vanderplas2018altair] and scikit-learn [@pedregosa2011scikit]. We tested our functions with pytest [@krekel2004pytest], ran the analysis from start to finish with GNU Make [@gnumake], and wrote this report with Quarto [@allaire2022quarto]. The code used to perform the analysis and create this report can be found here: <https://github.com/UBC-MDS/DSCI_522_project-template-breast-cancer-predictor>.
 
 # Results & Discussion
 
-To look at whether each of the predictors might be useful to predict the tumour class, we plotted the distributions of each predictor from the training data set and coloured the distribution by class (benign: blue and malignant: orange). In doing this we see that class distributions for most of the mean and max predictors overlap somewhat, but do show a difference in their centres and spreads. An exception is the mean fractal dimension, where the centres of the two classes are about the same. The differences are also smaller for the standard error (se) predictors. In particular, the standard errors of fractal dimension, smoothness, symmetry and texture look very similar in both the distribution centre and spread. Thus, we choose to omit these from our model.
+To look at whether each of the predictors might be useful to predict the tumour class, we plotted the distributions of each predictor from the training data set and coloured the distribution by class (benign: blue and malignant: orange; @fig-feature-densities). In doing this we see that class distributions for most of the mean and max predictors overlap somewhat, but do show a difference in their centres and spreads. An exception is the mean fractal dimension, where the centres of the two classes are about the same. The differences are also smaller for the standard error (se) predictors. In particular, the standard errors of fractal dimension, smoothness, symmetry and texture look very similar in both the distribution centre and spread. Thus, we choose to omit these from our model.
 
-![Figure 1. Comparison of the empirical distributions of training data predictors between benign and malignant tumour masses.](../results/figures/feature_densities_by_class.png)
+![Comparison of the empirical distributions of training data predictors between benign and malignant tumour masses. Each predictor is standardized to a mean of 0 and a standard deviation of 1.](../results/figures/feature_densities_by_class.png){#fig-feature-densities width=100%}
 
-We chose to use a simple classification model using the k-NN algorithm. To find the model that best predicted whether a tumour was benign or malignant, we performed 30-fold cross validation using F2 score (beta = 2) as our metric of model prediction performance to select K (number of nearest neighbours). We observed that the optimal K was 4.
+We chose to use a simple classification model using the k-NN algorithm. To find the model that best predicted whether a tumour was benign or malignant, we performed 30-fold cross validation using F2 score (beta = 2) as our metric of model prediction performance to select K (number of nearest neighbours). We observed that the optimal K was `{python} best_k` (@fig-f2-by-k). @tbl-best-k lists the 10 values of K with the highest mean F2 score: several of them have error bars that overlap with those of the best K, so the choice of K among them matters little.
 
-Table 1. The 10 values of K with the highest mean F2 score (beta = 2) across the 30 cross-validation folds. The table shows the mean F2 score, its standard error, and the lower and upper bounds of the error bars plotted in Figure 2.
-
-```{python}
-pd.read_csv("../results/tables/best_k_f2_scores.csv", index_col=0)
-```
-
-![Figure 2. Results from 30-fold cross validation to choose K. F2 score (with beta = 2) was used as the classification metric as K was varied. Points show the mean F2 score across the 30 folds, and error bars show plus and minus one standard error of the mean.](../results/figures/f2_score_by_k.png)
-
-Table 2. Accuracy and F2 score (beta = 2) of the final model on the test data.
+![Results from 30-fold cross validation to choose K. F2 score (with beta = 2) was used as the classification metric as K was varied. Points show the mean F2 score across the 30 folds, and error bars show plus and minus one standard error of the mean.](../results/figures/f2_score_by_k.png){#fig-f2-by-k width=70%}
 
 ```{python}
-pd.read_csv("../results/tables/test_scores.csv", index_col=0)
+#| label: tbl-best-k
+#| tbl-cap: "The 10 values of K with the highest mean F2 score (beta = 2) across the 30 cross-validation folds, with the standard error of the mean and the lower and upper bounds of the error bars in @fig-f2-by-k."
+
+# K is a whole number; the other columns get 3 decimals
+Markdown(best_k_f2_scores.to_markdown(index=False, floatfmt=(".0f",) + (".3f",) * 4))
 ```
 
-Our prediction model performed quite well on test data, with a final overall accuracy of 0.98 and F2 (beta = 2) score of 0.96 (Table 2). The confusion matrix (Table 3) shows that the model only made 3 mistakes. However, all 3 mistakes were predicting a malignant tumour as benign. These false negatives are the most harmful kind of mistake for implementing this in the clinic, because they could delay treatment for patients who need it.
-
-Table 3. Confusion matrix of model performance on test data. Rows are the true diagnosis and columns are the diagnosis predicted by the model.
+Our prediction model performed quite well on test data, with a final overall accuracy of `{python} f"{accuracy:.2f}"` and F2 (beta = 2) score of `{python} f"{f2_score:.2f}"` (@tbl-test-scores). The confusion matrix (@tbl-confusion-matrix) shows that the model made `{python} n_wrong` mistakes: `{python} n_false_negatives` of them predicted a malignant tumour as benign, and `{python} n_false_positives` predicted a benign tumour as malignant. False negatives are the most harmful kind of mistake for implementing this in the clinic, because they could delay treatment for patients who need it.
 
 ```{python}
-pd.read_csv("../results/tables/confusion_matrix.csv", index_col=0)
+#| label: tbl-test-scores
+#| tbl-cap: "Accuracy and F2 score (beta = 2) of the final model on the test data."
+
+Markdown(test_scores.to_markdown(floatfmt=".3f"))
 ```
 
-While the overall performance of this model is promising, the false negatives mean it is not yet ready to be used as a screening tool in a clinical setting, and there are several directions that could be explored to improve it further. First, we could look closely at the 3 misclassified observations and compare them to several observations that were classified correctly (from both classes). The goal of this would be to see which feature(s) may be driving the misclassification and explore whether any feature engineering could be used to help the model better predict on observations that it currently is making mistakes on. Additionally, we would try seeing whether we can get improved predictions using other classifiers. One classifier we might try is random forest because it automatically allows for feature interaction, where k-NN does not. Finally, we also might improve the usability of the model in the clinic if we output and report the probability estimates for predictions. If we cannot prevent misclassifications through the approaches suggested above, at least reporting probability estimates for predictions would allow the clinician to know how confident the model was in its prediction. Thus the clinician may then have the ability to perform additional diagnostic assays if the probability estimates for prediction of a given tumour class is not very high.
+```{python}
+#| label: tbl-confusion-matrix
+#| tbl-cap: "Confusion matrix of model performance on test data. Rows are the true diagnosis and columns are the diagnosis predicted by the model."
 
-These results should also be read with some limitations in mind. The data set is small (569 tumour samples), and all samples come from a single institution (the University of Wisconsin) and were collected in the early 1990s (Street, Wolberg, and Mangasarian 1993). Imaging equipment, patient populations and diagnostic practices may differ in other clinics and today, so the model may not perform as well on new data from elsewhere. Our estimate of test performance also comes from a single 70/30 train/test split; a different random split could give somewhat different numbers. Finally, the test set contains only 171 tumours, so the 3 false negatives we observed give a very uncertain estimate of how often the model would miss a malignant tumour in practice. A larger, more diverse test set would be needed to estimate the false negative rate with confidence.
+Markdown(confusion_matrix.to_markdown())
+```
+
+While the overall performance of this model is promising, the false negatives mean it is not yet ready to be used as a screening tool in a clinical setting, and there are several directions that could be explored to improve it further. First, we could look closely at the `{python} n_wrong` misclassified observations and compare them to several observations that were classified correctly (from both classes). The goal of this would be to see which feature(s) may be driving the misclassification and explore whether any feature engineering could be used to help the model better predict on observations that it currently is making mistakes on. Additionally, we would try seeing whether we can get improved predictions using other classifiers. One classifier we might try is random forest because it automatically allows for feature interaction, where k-NN does not. Finally, we also might improve the usability of the model in the clinic if we output and report the probability estimates for predictions. If we cannot prevent misclassifications through the approaches suggested above, at least reporting probability estimates for predictions would allow the clinician to know how confident the model was in its prediction. Thus the clinician may then have the ability to perform additional diagnostic assays if the probability estimates for prediction of a given tumour class is not very high.
+
+These results should also be read with some limitations in mind. The data set is small (`{python} n_samples` tumour samples), and all samples come from a single institution (the University of Wisconsin) and were collected in the early 1990s [@street1993nuclear]. Imaging equipment, patient populations and diagnostic practices may differ in other clinics and today, so the model may not perform as well on new data from elsewhere. Our estimate of test performance also comes from a single 70/30 train/test split; a different random split could give somewhat different numbers. Finally, the test set contains only `{python} n_test` tumours, so the `{python} n_false_negatives` false negatives we observed give a very uncertain estimate of how often the model would miss a malignant tumour in practice. A larger, more diverse test set would be needed to estimate the false negative rate with confidence.
 
 # References
 
-Bantilan, Niels. 2020. "pandera: Statistical Data Validation of Pandas Dataframes." In *Proceedings of the 19th Python in Science Conference*, 116–124. https://doi.org/10.25080/Majora-342d178e-010.
-
-Canadian Cancer Statistics Advisory Committee. 2019. "Canadian Cancer Statistics 2019." Canadian Cancer Society. http://cancer.ca/Canadian-Cancer-Statistics-2019-EN.
-
-Dua, Dheeru, and Casey Graff. 2017. "UCI Machine Learning Repository." University of California, Irvine, School of Information and Computer Sciences. http://archive.ics.uci.edu/ml.
-
-McKinney, Wes. 2010. "Data Structures for Statistical Computing in Python." In *Proceedings of the 9th Python in Science Conference*, edited by Stéfan van der Walt and Jarrod Millman, 56–61. https://doi.org/10.25080/Majora-92bf1922-00a.
-
-Pallets. 2014. "Click: Composable Command Line Interface Toolkit." https://click.palletsprojects.com/.
-
-Pedregosa, Fabian, Gaël Varoquaux, Alexandre Gramfort, et al. 2011. "Scikit-learn: Machine Learning in Python." *Journal of Machine Learning Research* 12: 2825–2830.
-
-Reitz, Kenneth. 2011. "Requests: HTTP for Humans." https://requests.readthedocs.io/.
-
-Street, W. Nick, W. H. Wolberg, and O. L. Mangasarian. 1993. "Nuclear Feature Extraction for Breast Tumor Diagnosis." In *Biomedical Image Processing and Biomedical Visualization*, edited by Raj S. Acharya and Dmitry B. Goldgof, 1905: 861–870. International Society for Optics and Photonics; SPIE. https://doi.org/10.1117/12.148698.
-
-Van Rossum, Guido, and Fred L. Drake. 2009. *Python 3 Reference Manual*. Scotts Valley, CA: CreateSpace.
-
-VanderPlas, Jacob, Brian E. Granger, Jeffrey Heer, et al. 2018. "Altair: Interactive Statistical Visualizations for Python." *Journal of Open Source Software* 3 (32): 1057. https://doi.org/10.21105/joss.01057.
+::: {#refs}
+:::
