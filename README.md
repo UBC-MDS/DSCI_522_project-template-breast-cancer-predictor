@@ -150,30 +150,6 @@ docker compose run --rm analysis-env uv run python -m pytest
 
 Each test file in `tests/` tests one function.
 
-### How the Makefile works
-
-Each rule in the [`Makefile`](Makefile) names the file that a step makes,
-the files it needs (the input data, the script, and the functions in `src/` that the script uses),
-and the command that makes it.
-Make reruns a command only when its file is missing,
-or older than one of the files it needs.
-The pipeline has seven steps.
-First, `scripts/download_data.py` downloads the raw data to `data/raw/`.
-Next, `scripts/validate_split_data.py` validates the raw data
-and splits them into `data/processed/cancer_train.csv` and `data/processed/cancer_test.csv`;
-if the data fail a validation check, it stops with an error.
-Then `scripts/eda.py` plots the distribution of each feature in `results/figures/`,
-and `scripts/fit_classifier.py` chooses the number of neighbours by cross-validation
-and saves the fitted model in `results/models/`, with a figure and a table of its scores.
-After that, `scripts/evaluate_classifier.py` scores the model on the test data and saves the scores in `results/tables/`.
-Quarto then renders the report from these figures and tables,
-and the `publish` step copies the rendered report to `docs/`.
-
-You can also make a single file, for example
-`docker compose run --rm analysis-env make results/figures/feature_densities_by_class.png`,
-and Make runs only the steps that file needs.
-To see what the arguments of a script mean, run it with `--help`,
-for example `docker compose run --rm analysis-env uv run python scripts/eda.py --help`.
 
 ## Contributing
 
