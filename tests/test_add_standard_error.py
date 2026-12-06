@@ -15,6 +15,9 @@ def cv_results():
     )
 
 
+# Normal cases
+
+
 def test_standard_error_divides_by_sqrt_of_cv_minus_1(cv_results):
     result = add_standard_error(cv_results, cv=5)
     # sqrt(5 - 1) = 2
@@ -48,6 +51,9 @@ def test_keeps_the_other_columns_and_does_not_change_the_input(cv_results):
     pd.testing.assert_frame_equal(cv_results, before)
 
 
+# Edge cases
+
+
 def test_smallest_number_of_folds(cv_results):
     # with cv = 2, the standard error equals the std from scikit-learn
     result = add_standard_error(cv_results, cv=2)
@@ -56,6 +62,9 @@ def test_smallest_number_of_folds(cv_results):
 
 def test_no_rows_returns_no_rows(cv_results):
     assert add_standard_error(cv_results.iloc[0:0], cv=5).empty
+
+
+# Errors
 
 
 def test_not_a_data_frame_raises_error():

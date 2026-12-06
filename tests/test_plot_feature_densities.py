@@ -16,6 +16,9 @@ def data():
     )
 
 
+# Normal cases
+
+
 def test_returns_facet_chart(data):
     chart = plot_feature_densities(data, "class")
     assert isinstance(chart, alt.FacetChart)
@@ -55,6 +58,24 @@ def test_does_not_change_the_data(data):
 
 def test_number_of_columns_can_change(data):
     assert plot_feature_densities(data, "class", columns=2).columns == 2
+
+
+# Edge cases
+
+
+def test_one_feature_gives_one_panel(data):
+    chart = plot_feature_densities(data[["class", "mean_radius"]], "class")
+    assert set(chart.data["predictor"]) == {"mean radius"}
+
+
+def test_one_class_only(data):
+    benign = data[data["class"] == "Benign"]
+    chart = plot_feature_densities(benign, "class")
+    assert set(chart.data["class"]) == {"Benign"}
+    assert len(chart.data) == 2 * len(benign)
+
+
+# Errors
 
 
 def test_not_a_data_frame_raises_error():

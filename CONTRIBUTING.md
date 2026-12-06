@@ -131,7 +131,8 @@ More detail: [Working in a container over ssh with Positron](https://ubc-dsci.gi
 </details>
 
 To re-run the analysis and render the report without opening the container,
-run the commands in [steps 3 and 4 of the README](README.md#3-run-the-analysis).
+run `make all` as in [step 3 of the README](README.md#3-run-the-analysis).
+Inside the container's terminal, `make all` on its own does the same.
 
 ### Adding or updating a package
 
@@ -151,14 +152,26 @@ docker compose pull
 
 Then merge the branch into `main` in a pull request.
 
-### Publishing the report
+### Adding a function
 
-The report on GitHub Pages is a copy of the rendered report in `docs/index.html`.
-Each time you re-render the report, copy it there again, commit and push:
+Put each new function in its own file in `src/`, with a docstring that says
+what it does, its arguments and what it returns.
+Test it in a file of the same name in `tests/` (e.g. `tests/test_my_function.py`),
+with at least two tests of normal cases, one of an edge case and one of an error.
+Import it in a script as the other scripts do,
+and add its file to the dependencies of that script's rule in the `Makefile`.
+Run the tests with:
 
 ``` bash
-cp reports/breast_cancer_predictor_report.html docs/index.html
+docker compose run --rm analysis-env uv run python -m pytest
 ```
+
+### Publishing the report
+
+The report on GitHub Pages is a copy of the rendered report in `docs/index.html`,
+with the PDF next to it in `docs/breast_cancer_predictor_report.pdf`.
+`make all` updates both when the report changes (its last step is `make publish`),
+so after it runs, commit and push `docs/` with the rest of your change.
 
 ### Pull request process
 
@@ -167,15 +180,15 @@ cp reports/breast_cancer_predictor_report.html docs/index.html
 *  Give the branch a short name that describes the work,
    for example `fix-readme-typo` or `add-eda-figure`.
 *  Keep each branch small: one independent piece of work per branch.
-*  Before opening the PR, run every script and render the report in the container
-   (steps 3 and 4 of the [README](README.md#3-run-the-analysis))
+*  Before opening the PR, run `make clean`, then `make all`, and the tests in the container
+   (steps 3 to 5 of the [README](README.md#3-run-the-analysis))
    to check that the analysis still runs from start to finish.
 *  Open a PR into `main` and describe what changed and why.
    Link the related issue (e.g., "Closes #12").
 *  At least one other team member must review and approve the PR before it is merged.
    The reviewer, not the author, merges it.
 *  New code should follow the [black](https://black.readthedocs.io/en/stable/the_black_code_style/index.html) style.
-   To format the scripts, run `docker compose run --rm analysis-env uvx black scripts`.
+   To format the code, run `docker compose run --rm analysis-env uvx black scripts src tests`.
 
 ### Code of Conduct
 

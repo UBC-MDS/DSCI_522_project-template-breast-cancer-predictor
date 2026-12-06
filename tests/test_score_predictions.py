@@ -4,6 +4,8 @@ import pytest
 
 from src.score_predictions import score_predictions
 
+# Normal cases
+
 
 def test_perfect_predictions_score_1():
     classes = ["Malignant", "Benign", "Benign"]
@@ -45,9 +47,15 @@ def test_accepts_series_with_different_indexes():
     assert scores.loc["Test set", "Accuracy"] == pytest.approx(2 / 3)
 
 
+# Edge cases
+
+
 def test_no_positive_predicted_or_true_scores_0():
     scores = score_predictions(["M", "B"], ["B", "B"], pos_label="M")
     assert scores.loc["Test set", "F2 score (beta = 2)"] == 0
+
+
+# Errors
 
 
 def test_different_lengths_raise_error():

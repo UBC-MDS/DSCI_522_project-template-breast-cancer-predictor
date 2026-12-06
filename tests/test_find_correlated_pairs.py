@@ -17,6 +17,9 @@ def data():
     )
 
 
+# Normal cases
+
+
 def test_finds_positive_and_negative_correlations(data):
     pairs = find_correlated_pairs(data, 0.9)
     assert list(pairs.columns) == ["first", "second", "correlation"]
@@ -33,6 +36,15 @@ def test_sorted_from_highest_correlation(data):
     assert pairs.loc[0, ["first", "second"]].tolist() == ["a", "b"]
     assert pairs.loc[0, "correlation"] == pytest.approx(1.0)
     assert pairs["correlation"].is_monotonic_decreasing
+
+
+def test_does_not_change_the_data(data):
+    before = data.copy()
+    find_correlated_pairs(data, 0.9)
+    pd.testing.assert_frame_equal(data, before)
+
+
+# Edge cases
 
 
 def test_threshold_is_not_included():
@@ -52,10 +64,7 @@ def test_one_column_has_no_pairs(data):
     assert find_correlated_pairs(data[["a"]], 0.5).empty
 
 
-def test_does_not_change_the_data(data):
-    before = data.copy()
-    find_correlated_pairs(data, 0.9)
-    pd.testing.assert_frame_equal(data, before)
+# Errors
 
 
 def test_not_a_data_frame_raises_error():

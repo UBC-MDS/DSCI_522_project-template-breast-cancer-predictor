@@ -43,6 +43,9 @@ def serve(monkeypatch):
     return _serve
 
 
+# Normal cases
+
+
 def test_extracts_files_and_returns_their_paths(serve, tmp_path):
     serve(make_zip({"b.data": "1,2\n", "a.names": "some names"}))
     paths = download_zip("https://example.com/files.zip", str(tmp_path))
@@ -65,9 +68,15 @@ def test_extracts_files_in_subfolders(serve, tmp_path):
     assert paths == [os.path.join(str(tmp_path), "inner/a.data")]
 
 
+# Edge cases
+
+
 def test_empty_zip_returns_no_paths(serve, tmp_path):
     serve(make_zip({}))
     assert download_zip("https://example.com/empty.zip", str(tmp_path)) == []
+
+
+# Errors
 
 
 def test_not_a_zip_raises_error_and_leaves_no_file(serve, tmp_path):
